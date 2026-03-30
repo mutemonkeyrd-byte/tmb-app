@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>TMB · Dashboard</title>
+<style>
+:root{
+  --bg:#000;--bg2:#1c1c1e;--bg3:#2c2c2e;--bg4:#3a3a3c;
+  --text:#fff;--t2:rgba(235,235,245,.8);--t3:rgba(235,235,245,.6);--t4:rgba(235,235,245,.3);
+  --accent:#0a84ff;--green:#30d158;--red:#ff453a;--orange:#ff9f0a;
+  --purple:#bf5af2;--teal:#5ac8fa;--yellow:#ffd60a;
+  --sep:#38383a;--r:16px;--font:-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);font-family:var(--font);color:var(--text);}
+
+/* ─── SPLASH ─── */
+#splash{
+  position:fixed;inset:0;background:#000;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:16px;z-index:9999;
+  transition:opacity .4s;
+}
+#splash.hide{opacity:0;pointer-events:none;}
+#splash h1{font-size:26px;font-weight:800;letter-spacing:-1px;}
+#splash p{font-size:13px;color:var(--t3);}
+.spinner{width:28px;height:28px;border:3px solid var(--sep);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ─── LOGIN ─── */
+#loginWrap{
+  position:fixed;inset:0;display:none;flex-direction:column;align-items:center;
+  justify-content:center;padding:32px 24px;
+  background:radial-gradient(ellipse at top,#12122a 0%,#000 65%);z-index:500;
+}
+.login-logo{text-align:center;margin-bottom:40px;}
+.login-logo h1{font-size:26px;font-weight:800;letter-spacing:-0.5px;}
+.login-logo p{font-size:13px;color:var(--t3);margin-top:5px;}
+.ev-badge{display:inline-block;background:var(--accent);color:#fff;font-size:11px;font-weight:700;padding:4px 14px;border-radius:20px;margin-top:10px;letter-spacing:.5px;}
+.login-card{width:100%;max-width:340px;background:var(--bg2);border-radius:20px;padding:26px 22px;border:1px solid var(--sep);}
+.login-card h2{font-size:20px;font-weight:700;margin-bottom:22px;}
+.field{margin-bottom:14px;}
+.field label{font-size:12px;color:var(--t3);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em;}
+.field input{width:100%;background:var(--bg3);border:1px solid var(--sep);border-radius:12px;padding:13px 15px;color:var(--text);font-size:16px;font-family:var(--font);outline:none;transition:border .2s;}
+.field input:focus{border-color:var(--accent);}
+.login-btn{width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:6px;transition:opacity .15s;}
+.login-btn:active{opacity:.8;}
+.login-err{color:var(--red);font-size:13px;text-align:center;margin-top:10px;min-height:18px;}
+.api-config{margin-top:18px;padding-top:16px;border-top:1px solid var(--sep);}
+.api-config label{font-size:11px;color:var(--t4);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em;}
+.api-config input{width:100%;background:var(--bg3);border:1px solid var(--sep);border-radius:10px;padding:10px 12px;color:var(--t2);font-size:12px;font-family:monospace;outline:none;}
+
+/* ─── APP SHELL ─── */
+#app{display:none;height:100%;flex-direction:column;}
+
+.topbar{
+  flex-shrink:0;background:rgba(0,0,0,.88);backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);border-bottom:1px solid var(--sep);
+  padding:env(safe-area-inset-top,0px) 18px 0;
+  display:flex;align-items:center;justify-content:space-between;min-height:54px;
+}
+.topbar-info h2{font-size:15px;font-weight:700;}
+.topbar-info p{font-size:11px;color:var(--t3);}
+.topbar-actions{display:flex;gap:8px;align-items:center;}
+.sync-btn,.logout-btn{background:var(--bg3);border:none;color:var(--t2);font-size:12px;padding:6px 12px;border-radius:20px;cursor:pointer;font-family:var(--font);}
+.sync-btn.syncing{color:var(--accent);}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;margin-right:5px;}
+.sync-dot.offline{background:var(--red);}
+
+.tabbar{
+  flex-shrink:0;background:rgba(0,0,0,.92);backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);border-bottom:1px solid var(--sep);
+  display:flex;overflow-x:auto;scrollbar-width:none;
+}
+.tabbar::-webkit-scrollbar{display:none;}
+.tab{flex-shrink:0;padding:11px 18px;font-size:13px;font-weight:500;color:var(--t3);cursor:pointer;border-bottom:2px solid transparent;transition:color .2s,border-color .2s;white-space:nowrap;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+.pages{flex:1;overflow:hidden;position:relative;}
+.page{position:absolute;inset:0;overflow-y:auto;padding:18px 14px 100px;display:none;}
+.page.active{display:block;}
+.page::-webkit-scrollbar{width:3px;}
+.page::-webkit-scrollbar-thumb{background:var(--sep);border-radius:2px;}
+
+/* ─── CARDS ─── */
+.card{background:var(--bg2);border-radius:var(--r);border:1px solid var(--sep);margin-bottom:12px;overflow:hidden;}
+.card-hdr{padding:14px 16px 10px;border-bottom:1px solid var(--sep);display:flex;align-items:center;justify-content:space-between;}
+.card-hdr h3{font-size:14px;font-weight:600;}
+.card-body{padding:14px 16px;}
+
+/* ─── METRICS ─── */
+.mtr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.mtr-grid.triple{grid-template-columns:1fr 1fr 1fr;}
+.mtr{background:var(--bg2);border-radius:14px;padding:14px 12px;border:1px solid var(--sep);text-align:center;}
+.mtr.full{grid-column:1/-1;}
+.mtr-val{font-size:22px;font-weight:700;line-height:1.1;}
+.mtr-lbl{font-size:11px;color:var(--t3);margin-top:3px;}
+.green{color:var(--green);}.red{color:var(--red);}.orange{color:var(--orange);}
+.accent{color:var(--accent);}.purple{color:var(--purple);}
+
+/* ─── PROG BAR ─── */
+.prog-wrap{background:var(--bg3);border-radius:6px;height:7px;overflow:hidden;margin:6px 0 3px;}
+.prog-bar{height:100%;border-radius:6px;transition:width .7s ease;}
+.prog-row{display:flex;justify-content:space-between;font-size:11px;color:var(--t3);}
+
+/* ─── SECTION TITLE ─── */
+.sec-title{font-size:20px;font-weight:700;margin-bottom:4px;letter-spacing:-.3px;}
+.sec-sub{font-size:13px;color:var(--t3);margin-bottom:16px;}
+
+/* ─── FILTER CHIPS ─── */
+.chips{display:flex;gap:7px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:3px;}
+.chips::-webkit-scrollbar{display:none;}
+.chip{flex-shrink:0;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:500;border:1px solid var(--sep);background:var(--bg2);color:var(--t2);cursor:pointer;font-family:var(--font);}
+.chip.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+
+/* ─── LIST ROWS ─── */
+.zone-label{font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;padding:8px 16px 5px;background:var(--bg3);}
+.row{display:flex;align-items:center;padding:13px 16px;border-bottom:1px solid var(--sep);cursor:pointer;transition:background .12s;}
+.row:last-child{border-bottom:none;}
+.row:active{background:var(--bg3);}
+.row-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-right:11px;}
+.row-info{flex:1;min-width:0;}
+.row-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.row-sub{font-size:11px;color:var(--t3);margin-top:2px;}
+.row-right{text-align:right;flex-shrink:0;}
+.row-val{font-size:13px;font-weight:600;}
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;}
+.b-ok{background:rgba(48,209,88,.18);color:var(--green);}
+.b-par{background:rgba(255,159,10,.18);color:var(--orange);}
+.b-pend{background:rgba(255,69,58,.18);color:var(--red);}
+
+/* ─── COSTO ROWS ─── */
+.costo-row{display:flex;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--sep);gap:10px;}
+.costo-row:last-child{border-bottom:none;}
+.costo-name{font-size:12px;color:var(--t2);flex:1;}
+.costo-vals{text-align:right;}
+.costo-rd{font-size:12px;font-weight:600;color:var(--red);}
+.costo-usd{font-size:10px;color:var(--t3);}
+
+/* ─── SCENARIO ─── */
+.sce{background:var(--bg2);border-radius:14px;border:1px solid var(--sep);padding:16px;margin-bottom:10px;}
+.sce h4{font-size:14px;font-weight:700;margin-bottom:12px;}
+.sce-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--sep);font-size:13px;}
+.sce-row:last-child{border-bottom:none;}
+.sce-k{color:var(--t3);}
+.sce-v{font-weight:600;}
+
+/* ─── BOTTOM SHEET MODAL ─── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(12px);z-index:800;display:none;align-items:flex-end;}
+.overlay.open{display:flex;}
+.sheet{width:100%;background:var(--bg2);border-radius:22px 22px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom,0px) + 30px);max-height:88vh;overflow-y:auto;animation:slideUp .28s ease;}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.sheet-handle{width:36px;height:4px;background:var(--bg4);border-radius:2px;margin:0 auto 18px;}
+.sheet-zone{display:inline-block;padding:3px 12px;border-radius:20px;font-size:11px;font-weight:700;margin-bottom:9px;text-transform:uppercase;}
+.sheet h2{font-size:20px;font-weight:700;margin-bottom:4px;}
+.sheet-price{font-size:26px;font-weight:700;color:var(--green);margin-bottom:16px;}
+.det-row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--sep);}
+.det-row:last-of-type{border-bottom:none;}
+.det-k{font-size:13px;color:var(--t3);}
+.det-v{font-size:13px;font-weight:500;max-width:58%;text-align:right;word-break:break-word;}
+.edit-section{margin-top:18px;border-top:1px solid var(--sep);padding-top:16px;}
+.edit-section h4{font-size:13px;font-weight:600;color:var(--t2);margin-bottom:14px;text-transform:uppercase;letter-spacing:.05em;}
+.edit-field{margin-bottom:12px;}
+.edit-field label{font-size:11px;color:var(--t4);display:block;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em;}
+.edit-field input,.edit-field select{width:100%;background:var(--bg3);border:1px solid var(--sep);border-radius:10px;padding:11px 13px;color:var(--text);font-size:15px;font-family:var(--font);outline:none;}
+.edit-field input:focus,.edit-field select:focus{border-color:var(--accent);}
+.edit-field select option{background:var(--bg3);}
+.save-btn{width:100%;background:var(--green);color:#000;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:6px;transition:opacity .15s;}
+.save-btn:active{opacity:.8;}
+.save-btn:disabled{background:var(--bg4);color:var(--t3);cursor:not-allowed;}
+.close-btn{width:100%;background:var(--bg3);border:none;color:var(--t2);padding:13px;border-radius:12px;font-size:15px;font-family:var(--font);cursor:pointer;margin-top:8px;}
+
+/* ─── TOAST ─── */
+.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--bg3);border:1px solid var(--sep);border-radius:14px;padding:12px 22px;font-size:14px;font-weight:500;z-index:9000;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.ok{border-color:var(--green);color:var(--green);}
+.toast.err{border-color:var(--red);color:var(--red);}
+
+/* ─── SKELETON ─── */
+.skel{background:var(--bg3);border-radius:8px;animation:pulse 1.5s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <h1>🎶 The Martinez Brothers</h1>
+  <p>Caribbean Lake Park · 03 Abril 2026</p>
+  <div class="spinner"></div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginWrap" style="display:none">
+  <div class="login-logo">
+    <h1>🎶 The Martinez Brothers</h1>
+    <p>Caribbean Lake Park · Punta Cana</p>
+    <span class="ev-badge">03 ABRIL 2026</span>
+  </div>
+  <div class="login-card">
+    <h2>Iniciar sesión</h2>
+    <div class="field"><label>Usuario</label><input type="text" id="lu" placeholder="usuario" autocapitalize="none" autocomplete="username"></div>
+    <div class="field"><label>Contraseña</label><input type="password" id="lp" placeholder="••••••••" autocomplete="current-password"></div>
+    <button class="login-btn" onclick="doLogin()">Entrar</button>
+    <div class="login-err" id="lerr"></div>
+    <div class="api-config">
+      <label>URL del Apps Script (pega aquí tu URL)</label>
+      <input type="url" id="apiUrl" placeholder="https://script.google.com/macros/s/..." autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-info">
+      <h2>The Martinez Brothers</h2>
+      <p><span class="sync-dot" id="syncDot"></span><span id="syncStatus">Conectando...</span></p>
+    </div>
+    <div class="topbar-actions">
+      <button class="sync-btn" id="syncBtn" onclick="syncAll()">↻ Sync</button>
+      <button class="logout-btn" onclick="doLogout()">Salir</button>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab active" onclick="showPage('dashboard',this)">📊 Dashboard</div>
+    <div class="tab" onclick="showPage('mesas',this)">🪑 Mesas</div>
+    <div class="tab" onclick="showPage('boletas',this)">🎟 Boletas</div>
+    <div class="tab" onclick="showPage('costos',this)">💰 Costos</div>
+    <div class="tab" onclick="showPage('escenarios',this)">📈 Escenarios</div>
+  </div>
+
+  <div class="pages">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="sec-title">Resumen General</div>
+      <div class="sec-sub" id="dash-updated">Cargando datos...</div>
+      <div class="mtr-grid" id="dash-metrics">
+        <div class="mtr"><div class="skel" style="height:22px;width:80px;margin:0 auto 6px"></div><div class="mtr-lbl">Total Costos RD$</div></div>
+        <div class="mtr"><div class="skel" style="height:22px;width:80px;margin:0 auto 6px"></div><div class="mtr-lbl">Total Costos USD</div></div>
+        <div class="mtr"><div class="skel" style="height:22px;width:80px;margin:0 auto 6px"></div><div class="mtr-lbl">Profit Sold Out</div></div>
+        <div class="mtr"><div class="skel" style="height:22px;width:80px;margin:0 auto 6px"></div><div class="mtr-lbl">Punto de Equilibrio</div></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><h3>Mesas por zona</h3><span style="font-size:11px;color:var(--t3)" id="dash-tasa">Tasa: RD$61 / US$1</span></div>
+        <div class="card-body" id="dash-zones"><div class="skel" style="height:120px;border-radius:8px"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr"><h3>Boletería</h3></div>
+        <div class="card-body">
+          <div class="mtr-grid triple">
+            <div class="mtr" style="background:var(--bg3)"><div class="mtr-val" id="db-entregadas">–</div><div class="mtr-lbl">Entregadas</div></div>
+            <div class="mtr" style="background:var(--bg3)"><div class="mtr-val green" id="db-vendidas">–</div><div class="mtr-lbl">Vendidas</div></div>
+            <div class="mtr" style="background:var(--bg3)"><div class="mtr-val orange" id="db-restantes">–</div><div class="mtr-lbl">Pendientes</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MESAS -->
+    <div class="page" id="page-mesas">
+      <div class="sec-title">Control de Mesas</div>
+      <div class="sec-sub">Toca para ver detalle o editar</div>
+      <div class="mtr-grid">
+        <div class="mtr"><div class="mtr-val green" id="ms-con">–</div><div class="mtr-lbl">Con cliente</div></div>
+        <div class="mtr"><div class="mtr-val red" id="ms-sin">–</div><div class="mtr-lbl">Disponibles</div></div>
+        <div class="mtr full"><div class="mtr-val accent" id="ms-abonos">RD$–</div><div class="mtr-lbl">Total abonado</div></div>
+      </div>
+      <div class="chips" id="mesaChips">
+        <button class="chip active" onclick="filterMesas('all',this)">Todas</button>
+        <button class="chip" onclick="filterMesas('DJ BOOTH LOUNGE',this)">DJ Booth</button>
+        <button class="chip" onclick="filterMesas('SPECIAL GUEST LOUNGE',this)">Special Guest</button>
+        <button class="chip" onclick="filterMesas('VIP STAGE TABLE',this)">VIP Stage</button>
+        <button class="chip" onclick="filterMesas('PLATINUM FLOOR TABLE',this)">Platinum</button>
+        <button class="chip" onclick="filterMesas('FLOOR TABLE',this)">Floor</button>
+      </div>
+      <div class="card" id="mesasList"></div>
+    </div>
+
+    <!-- BOLETAS -->
+    <div class="page" id="page-boletas">
+      <div class="sec-title">Control de Boletas</div>
+      <div class="mtr-grid">
+        <div class="mtr"><div class="mtr-val" id="bl-entregadas">–</div><div class="mtr-lbl">Entregadas</div></div>
+        <div class="mtr"><div class="mtr-val green" id="bl-vendidas">–</div><div class="mtr-lbl">Vendidas</div></div>
+        <div class="mtr"><div class="mtr-val orange">RD$6,240</div><div class="mtr-lbl">Precio lista</div></div>
+        <div class="mtr"><div class="mtr-val purple">RD$1,240</div><div class="mtr-lbl">Comisión/boleta</div></div>
+      </div>
+      <div class="card" id="boletasList"></div>
+    </div>
+
+    <!-- COSTOS -->
+    <div class="page" id="page-costos">
+      <div class="sec-title">Cuadre de Costos</div>
+      <div class="mtr-grid">
+        <div class="mtr full"><div class="mtr-val red">RD$14,040,700</div><div class="mtr-lbl">Total General de Costos</div></div>
+        <div class="mtr"><div class="mtr-val red">RD$9,789,320</div><div class="mtr-lbl">Artistas</div></div>
+        <div class="mtr"><div class="mtr-val red">RD$3,768,899</div><div class="mtr-lbl">Producción</div></div>
+        <div class="mtr"><div class="mtr-val red">RD$432,600</div><div class="mtr-lbl">Bar</div></div>
+        <div class="mtr"><div class="mtr-val red">RD$459,000</div><div class="mtr-lbl">Campaña</div></div>
+      </div>
+      <div id="costosList"></div>
+    </div>
+
+    <!-- ESCENARIOS -->
+    <div class="page" id="page-escenarios">
+      <div class="sec-title">Escenarios P&L</div>
+      <div class="sec-sub">Proyecciones según ocupación</div>
+      <div id="scenariosList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MESA DETAIL / EDIT OVERLAY -->
+<div class="overlay" id="mesaOverlay" onclick="overlayClose(event)">
+  <div class="sheet" id="mesaSheet"></div>
+</div>
+
+<!-- BOLETA EDIT OVERLAY -->
+<div class="overlay" id="boletaOverlay" onclick="overlayClose(event)">
+  <div class="sheet" id="boletaSheet"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  CONFIG — credenciales de acceso
+// ═══════════════════════════════════════════════════════
+const USERS = {
+  'admin':   'tmb2026',
+  'ronny':   'mota2026',
+  'eduardo': 'duran2026',
+};
+
+const ZONA_COLORS = {
+  'DJ BOOTH LOUNGE':     '#bf5af2',
+  'SPECIAL GUEST LOUNGE':'#ffd60a',
+  'VIP STAGE TABLE':     '#0a84ff',
+  'PLATINUM FLOOR TABLE':'#5ac8fa',
+  'FLOOR TABLE':         '#ff9f0a',
+};
+
+const COSTOS_ESTATICOS = [
+  {grupo:'🎤 Artistas', items:[
+    {nombre:'The Martinez Brothers', rd:9600000, usd:150000},
+    {nombre:'DJ Local 1', rd:12000, usd:197},
+    {nombre:'DJ Local 2', rd:12000, usd:197},
+    {nombre:'Hotel DJ', rd:125000, usd:2049},
+    {nombre:'Comisión Transferencias', rd:8320, usd:130},
+    {nombre:'Transportación DJs', rd:32000, usd:525},
+  ], subtotal:{rd:9789320, usd:153097}},
+  {grupo:'🎪 Producción', items:[
+    {nombre:'Paquete Iluminación, Efectos, Truss, Pantallas', rd:795000, usd:13033},
+    {nombre:'Tarimas Modulares Backstage y VIP Stage', rd:265000, usd:null},
+    {nombre:'Sonido General Evento', rd:400000, usd:6557},
+    {nombre:'Montaje Laser Show', rd:130000, usd:2131},
+    {nombre:'Planta Eléctrica + Gasoil', rd:107299, usd:null},
+    {nombre:'Alquiler Venue BATU', rd:762500, usd:12500},
+    {nombre:'Alquiler Muebles Lounge', rd:125000, usd:2049},
+    {nombre:'Alquiler Vallas Seguridad (85)', rd:64000, usd:1049},
+    {nombre:'Rider Técnico DJs', rd:60000, usd:984},
+    {nombre:'Seguridad Evento', rd:150000, usd:2459},
+    {nombre:'Control Puerta / Acomodadores', rd:150000, usd:2459},
+    {nombre:'Alquiler Abanicos + Instalación', rd:65000, usd:1066},
+    {nombre:'Alquiler Baños Portátiles (12)', rd:45600, usd:748},
+    {nombre:'Cintillos, Acreditación y Boletas', rd:25000, usd:410},
+    {nombre:'Stage Manager Técnico DJs', rd:8000, usd:131},
+    {nombre:'Mallas Perímetro / Camerinos', rd:219500, usd:3598},
+    {nombre:'Photo Booth + Letrero TMB', rd:21000, usd:344},
+    {nombre:'Inflables Planetas Decorativos', rd:25000, usd:410},
+    {nombre:'A/B Carta Comida Producción', rd:35000, usd:574},
+    {nombre:'Diseño Visuales Pantallas', rd:10000, usd:164},
+    {nombre:'Film Maker / After Movie', rd:120000, usd:1967},
+    {nombre:'Personal Baños Limpieza', rd:6000, usd:98},
+    {nombre:'Policía / Logística', rd:160000, usd:2623},
+    {nombre:'Ayuntamiento / Permiso', rd:20000, usd:328},
+  ], subtotal:{rd:3768899, usd:55682}},
+  {grupo:'🍹 Bar', items:[
+    {nombre:'Administración Bar (Bensan)', rd:408600, usd:6698},
+    {nombre:'Transporte Bebida Consignación', rd:6000, usd:98},
+    {nombre:'Facturas Varias', rd:15000, usd:246},
+    {nombre:'Menús Evento', rd:3000, usd:49},
+  ], subtotal:{rd:432600, usd:7092}},
+  {grupo:'📣 Diseño & Campaña', items:[
+    {nombre:'Publicidad Ads Instagram', rd:384000, usd:6295},
+    {nombre:'Campaña Zayas', rd:40000, usd:null},
+    {nombre:'Campaña Esteban', rd:35000, usd:574},
+  ], subtotal:{rd:459000, usd:6869}},
+  {grupo:'🎫 Boletería', items:[
+    {nombre:'Administración Boletería UEPA', rd:120000, usd:1967},
+  ], subtotal:{rd:120000, usd:1967}},
+];
+
+const ESCENARIOS = [
+  {nombre:'🟢 Sold Out 100%', pct:100, boletas:2180, ticketProm:7519, barMesas:6045813, patrocinios:1401000, profit:9797533, breakeven:1681},
+  {nombre:'🟡 75% Capacidad', pct:75, boletas:1635, ticketProm:7527, barMesas:4534359, patrocinios:1401000, profit:4201304, breakeven:1679},
+  {nombre:'🔴 50% Capacidad', pct:50, boletas:1090, ticketProm:8267, barMesas:3022906, patrocinios:1401000, profit:-605764, breakeven:-169},
+];
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+let API_URL = '';
+let mesas = [];
+let boletas = [];
+let currentMesaFilter = 'all';
+let currentMesa = null;
+let currentBoleta = null;
+let isOnline = false;
+
+// ═══════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  const savedUrl = localStorage.getItem('tmb_api_url');
+  if (savedUrl) document.getElementById('apiUrl').value = savedUrl;
+
+  const savedUser = localStorage.getItem('tmb_user');
+  if (savedUser) {
+    document.getElementById('splash').classList.add('hide');
+    setTimeout(() => {
+      document.getElementById('splash').style.display = 'none';
+      startApp();
+    }, 400);
+  } else {
+    setTimeout(() => {
+      document.getElementById('splash').classList.add('hide');
+      setTimeout(() => {
+        document.getElementById('splash').style.display = 'none';
+        document.getElementById('loginWrap').style.display = 'flex';
+      }, 400);
+    }, 1200);
+  }
+});
+
+// ═══════════════════════════════════════════════════════
+//  LOGIN / LOGOUT
+// ═══════════════════════════════════════════════════════
+function doLogin() {
+  const u = document.getElementById('lu').value.trim().toLowerCase();
+  const p = document.getElementById('lp').value.trim();
+  const url = document.getElementById('apiUrl').value.trim();
+  const errEl = document.getElementById('lerr');
+
+  if (!USERS[u] || USERS[u] !== p) {
+    errEl.textContent = 'Usuario o contraseña incorrectos';
+    setTimeout(() => errEl.textContent = '', 3000);
+    return;
+  }
+  if (!url) {
+    errEl.textContent = 'Pega la URL de tu Apps Script primero';
+    setTimeout(() => errEl.textContent = '', 3000);
+    return;
+  }
+
+  localStorage.setItem('tmb_user', u);
+  localStorage.setItem('tmb_api_url', url);
+  API_URL = url;
+  document.getElementById('loginWrap').style.display = 'none';
+  startApp();
+}
+
+document.getElementById('lp').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+function doLogout() {
+  localStorage.removeItem('tmb_user');
+  location.reload();
+}
+
+// ═══════════════════════════════════════════════════════
+//  APP START
+// ═══════════════════════════════════════════════════════
+function startApp() {
+  API_URL = localStorage.getItem('tmb_api_url') || '';
+  document.getElementById('app').style.display = 'flex';
+  buildCostos();
+  buildEscenarios();
+  syncAll();
+  setInterval(syncAll, 60000); // auto-refresh cada 60s
+}
+
+// ═══════════════════════════════════════════════════════
+//  API CALLS
+// ═══════════════════════════════════════════════════════
+async function apiGet(action) {
+  const res = await fetch(`${API_URL}?action=${action}`, { mode: 'cors' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+async function apiPost(action, data) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    mode: 'cors',
+    headers: { 'Content-Type': 'text/plain' }, // Apps Script needs text/plain to avoid preflight
+    body: JSON.stringify({ action, data }),
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+// ═══════════════════════════════════════════════════════
+//  SYNC ALL
+// ═══════════════════════════════════════════════════════
+async function syncAll() {
+  const syncBtn = document.getElementById('syncBtn');
+  const dot = document.getElementById('syncDot');
+  const status = document.getElementById('syncStatus');
+  syncBtn.classList.add('syncing');
+  syncBtn.textContent = '↻ Syncing...';
+  status.textContent = 'Sincronizando...';
+
+  try {
+    const [mesaRes, boletaRes] = await Promise.all([
+      apiGet('getMesas'),
+      apiGet('getBoletas'),
+    ]);
+
+    mesas = mesaRes.mesas || [];
+    boletas = boletaRes.boletas || [];
+    isOnline = true;
+
+    dot.classList.remove('offline');
+    status.textContent = 'En línea · ' + new Date().toLocaleTimeString('es-DO', {hour:'2-digit',minute:'2-digit'});
+
+    buildDashboard();
+    buildMesas();
+    buildBoletas();
+
+    const ts = mesaRes.timestamp ? new Date(mesaRes.timestamp).toLocaleTimeString('es-DO',{hour:'2-digit',minute:'2-digit'}) : '–';
+    document.getElementById('dash-updated').textContent = 'Última actualización: ' + ts;
+
+    showToast('✓ Datos actualizados desde Google Sheets', 'ok');
+  } catch(err) {
+    isOnline = false;
+    dot.classList.add('offline');
+    status.textContent = 'Sin conexión — datos locales';
+    showToast('Sin conexión al Sheet. Revisa la URL.', 'err');
+    console.error('Sync error:', err);
+    // Fall back to static data if sheets unreachable
+    if (!mesas.length) buildFallbackData();
+  } finally {
+    syncBtn.classList.remove('syncing');
+    syncBtn.textContent = '↻ Sync';
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  DASHBOARD
+// ═══════════════════════════════════════════════════════
+function buildDashboard() {
+  const conCliente = mesas.filter(m => m.cliente).length;
+  const totalAbonos = mesas.reduce((s,m) => s+(m.abono||0), 0);
+
+  document.getElementById('dash-metrics').innerHTML = `
+    <div class="mtr"><div class="mtr-val accent">RD$14.0M</div><div class="mtr-lbl">Total Costos RD$</div></div>
+    <div class="mtr"><div class="mtr-val accent">US$170,150</div><div class="mtr-lbl">Total Costos USD</div></div>
+    <div class="mtr"><div class="mtr-val green">RD$9.8M</div><div class="mtr-lbl">Profit Sold Out</div></div>
+    <div class="mtr"><div class="mtr-val orange">1,867 tkts</div><div class="mtr-lbl">Punto de Equilibrio</div></div>
+  `;
+
+  const zonas = [...new Set(mesas.map(m => m.zona))];
+  let html = '';
+  zonas.forEach(z => {
+    const list = mesas.filter(m => m.zona === z);
+    const sold = list.filter(m => m.cliente).length;
+    const pct = Math.round(sold / list.length * 100);
+    const color = ZONA_COLORS[z] || '#aaa';
+    html += `
+      <div style="margin-bottom:13px">
+        <div class="prog-row"><span>${z}</span><span>${sold}/${list.length} · ${pct}%</span></div>
+        <div class="prog-wrap"><div class="prog-bar" style="width:${pct}%;background:${color}"></div></div>
+      </div>`;
+  });
+  html += `<div style="font-size:12px;color:var(--t3);text-align:center;margin-top:6px">
+    Total abonado: <strong style="color:var(--green)">${fmtRD(totalAbonos)}</strong>
+  </div>`;
+  document.getElementById('dash-zones').innerHTML = html;
+
+  // Boletas summary
+  const totEnt = boletas.reduce((s,b) => s+(b.entregadas||0), 0);
+  const totVend = boletas.reduce((s,b) => s+(b.vendidas||0), 0);
+  const totRest = totEnt - totVend;
+  document.getElementById('db-entregadas').textContent = totEnt;
+  document.getElementById('db-vendidas').textContent = totVend;
+  document.getElementById('db-restantes').textContent = totRest;
+  document.getElementById('bl-entregadas').textContent = totEnt;
+  document.getElementById('bl-vendidas').textContent = totVend;
+}
+
+// ═══════════════════════════════════════════════════════
+//  MESAS
+// ═══════════════════════════════════════════════════════
+function mesaStatus(m) {
+  if (!m.cliente) return 'pend';
+  const d = Number(m.debe) || 0;
+  if (d <= 0) return 'ok';
+  return 'par';
+}
+const STATUS_BADGE = {
+  ok: '<span class="badge b-ok">✓ Pagada</span>',
+  par: '<span class="badge b-par">⏳ Parcial</span>',
+  pend: '<span class="badge b-pend">Disponible</span>',
+};
+
+function buildMesas(filter) {
+  filter = filter || currentMesaFilter;
+  const list = filter === 'all' ? mesas : mesas.filter(m => m.zona === filter);
+  const conCliente = list.filter(m => m.cliente).length;
+  const sinCliente = list.length - conCliente;
+  const totalAbonos = list.reduce((s,m) => s+(Number(m.abono)||0), 0);
+
+  document.getElementById('ms-con').textContent = conCliente;
+  document.getElementById('ms-sin').textContent = sinCliente;
+  document.getElementById('ms-abonos').textContent = fmtRD(totalAbonos);
+
+  const zonas = [...new Set(list.map(m => m.zona))];
+  let html = '';
+  zonas.forEach(zona => {
+    const items = list.filter(m => m.zona === zona);
+    html += `<div class="zone-label">${zona}</div>`;
+    items.forEach(m => {
+      const st = mesaStatus(m);
+      const c = ZONA_COLORS[zona] || '#aaa';
+      html += `<div class="row" onclick="openMesa('${m.id.replace(/'/g,"\\'")}')">
+        <div class="row-dot" style="background:${c}"></div>
+        <div class="row-info">
+          <div class="row-name">${m.id}</div>
+          <div class="row-sub">${m.cliente || 'Sin cliente'} · ${m.pax||8} PAX</div>
+        </div>
+        <div class="row-right">
+          <div class="row-val">${fmtRD(m.precio)}</div>
+          <div style="margin-top:3px">${STATUS_BADGE[st]}</div>
+        </div>
+      </div>`;
+    });
+  });
+  document.getElementById('mesasList').innerHTML = html || '<div style="padding:20px;text-align:center;color:var(--t3)">Sin mesas</div>';
+}
+
+function filterMesas(filter, btn) {
+  currentMesaFilter = filter;
+  document.querySelectorAll('.chips .chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  buildMesas(filter);
+}
+
+function openMesa(id) {
+  currentMesa = mesas.find(m => m.id === id);
+  if (!currentMesa) return;
+  const m = currentMesa;
+  const st = mesaStatus(m);
+  const c = ZONA_COLORS[m.zona] || '#aaa';
+
+  document.getElementById('mesaSheet').innerHTML = `
+    <div class="sheet-handle"></div>
+    <div class="sheet-zone" style="background:${c}22;color:${c}">${m.zona}</div>
+    <h2>${m.id}</h2>
+    <div class="sheet-price">${fmtRD(m.precio)}</div>
+    <div style="margin-bottom:14px">${STATUS_BADGE[st]}</div>
+
+    <div class="det-row"><span class="det-k">Cliente</span><span class="det-v">${m.cliente || '–'}</span></div>
+    <div class="det-row"><span class="det-k">Responsable</span><span class="det-v">${m.responsable || '–'}</span></div>
+    <div class="det-row"><span class="det-k">Fecha</span><span class="det-v">${m.fecha || '–'}</span></div>
+    <div class="det-row"><span class="det-k">Forma de Pago</span><span class="det-v">${m.pago || '–'}</span></div>
+    <div class="det-row"><span class="det-k">PAX</span><span class="det-v">${m.pax} personas</span></div>
+    <div class="det-row"><span class="det-k">Boleta (valor)</span><span class="det-v">${m.boleta ? fmtRD(m.boleta) : '–'}</span></div>
+    <div class="det-row"><span class="det-k">Abono recibido</span><span class="det-v">${m.abono ? fmtRD(m.abono) : '–'}</span></div>
+    <div class="det-row"><span class="det-k">Saldo (Debe)</span><span class="det-v" style="color:${Number(m.debe)>0?'var(--red)':'var(--green)'}">${Number(m.debe)>0 ? fmtRD(m.debe) : '✓ Saldado'}</span></div>
+    <div class="det-row"><span class="det-k">Descuento/Com.</span><span class="det-v">${m.descuento ? fmtRD(m.descuento) : '–'}</span></div>
+    <div class="det-row"><span class="det-k">Total recibido</span><span class="det-v">${m.total ? fmtRD(m.total) : '–'}</span></div>
+    <div class="det-row"><span class="det-k">Nota</span><span class="det-v">${m.nota || '–'}</span></div>
+    <div class="det-row"><span class="det-k">Comentario</span><span class="det-v">${m.comentario || '–'}</span></div>
+
+    <div class="edit-section">
+      <h4>✏️ Editar esta mesa</h4>
+      <div class="edit-field"><label>Cliente</label><input id="e-cliente" value="${m.cliente || ''}"></div>
+      <div class="edit-field"><label>Responsable</label><input id="e-responsable" value="${m.responsable || ''}"></div>
+      <div class="edit-field"><label>Forma de pago</label>
+        <select id="e-pago">
+          ${['','TRANSFERENCIA','EFECTIVO','EFECTIVO US$','TRANF/PAYPAL','UEPA/LINK'].map(o => `<option ${m.pago===o?'selected':''}>${o}</option>`).join('')}
+        </select>
+      </div>
+      <div class="edit-field"><label>Abono (RD$)</label><input id="e-abono" type="number" value="${m.abono || 0}"></div>
+      <div class="edit-field"><label>Pago Final (RD$)</label><input id="e-pago-final" type="number" value="${m.pagoFinal || 0}"></div>
+      <div class="edit-field"><label>Comentario</label><input id="e-comentario" value="${m.comentario || ''}"></div>
+      <div class="edit-field"><label>Nota</label><input id="e-nota" value="${m.nota || ''}"></div>
+    </div>
+
+    <button class="save-btn" id="saveMesaBtn" onclick="saveMesa()">💾 Guardar en Google Sheets</button>
+    <button class="close-btn" onclick="document.getElementById('mesaOverlay').classList.remove('open')">Cerrar</button>
+  `;
+  document.getElementById('mesaOverlay').classList.add('open');
+}
+
+async function saveMesa() {
+  if (!currentMesa) return;
+  const btn = document.getElementById('saveMesaBtn');
+  btn.disabled = true;
+  btn.textContent = 'Guardando...';
+
+  const data = {
+    rowIndex:    currentMesa.rowIndex,
+    cliente:     document.getElementById('e-cliente').value.trim(),
+    responsable: document.getElementById('e-responsable').value.trim(),
+    pago:        document.getElementById('e-pago').value,
+    abono:       document.getElementById('e-abono').value,
+    pagoFinal:   document.getElementById('e-pago-final').value,
+    comentario:  document.getElementById('e-comentario').value.trim(),
+    nota:        document.getElementById('e-nota').value.trim(),
+  };
+
+  try {
+    const res = await apiPost('updateMesa', data);
+    if (res.success) {
+      showToast('✓ Mesa actualizada en Google Sheets', 'ok');
+      document.getElementById('mesaOverlay').classList.remove('open');
+      syncAll();
+    } else {
+      throw new Error(res.error || 'Error desconocido');
+    }
+  } catch(err) {
+    showToast('Error al guardar: ' + err.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '💾 Guardar en Google Sheets'; }
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  BOLETAS
+// ═══════════════════════════════════════════════════════
+function buildBoletas() {
+  let html = '';
+  boletas.forEach(b => {
+    html += `<div class="row" onclick="openBoleta('${b.vendedor.replace(/'/g,"\\'")}')">
+      <div class="row-info">
+        <div class="row-name">${b.vendedor}</div>
+        <div class="row-sub">${b.entregadas||0} entregadas · ${b.vendidas||0} vendidas · ${b.pagadas||0} pagadas</div>
+      </div>
+      <div class="row-right">
+        ${b.neto ? `<div class="row-val green">${fmtRD(b.neto)}</div>` : ''}
+        ${b.saldoPend ? `<div style="font-size:11px;color:var(--orange)">${fmtRD(b.saldoPend)} pend.</div>` : ''}
+        ${b.estado ? `<span class="badge b-ok" style="margin-top:3px">${b.estado}</span>` : ''}
+      </div>
+    </div>`;
+  });
+  document.getElementById('boletasList').innerHTML = html || '<div style="padding:20px;text-align:center;color:var(--t3)">Sin datos</div>';
+}
+
+function openBoleta(vendedor) {
+  currentBoleta = boletas.find(b => b.vendedor === vendedor);
+  if (!currentBoleta) return;
+  const b = currentBoleta;
+
+  document.getElementById('boletaSheet').innerHTML = `
+    <div class="sheet-handle"></div>
+    <h2>${b.vendedor}</h2>
+    <div style="margin-bottom:16px">
+      <div class="det-row"><span class="det-k">Boletas entregadas</span><span class="det-v">${b.entregadas||0}</span></div>
+      <div class="det-row"><span class="det-k">Precio lista</span><span class="det-v">${fmtRD(b.precio)}</span></div>
+      <div class="det-row"><span class="det-k">Comisión/boleta</span><span class="det-v">${b.comision ? fmtRD(b.comision) : '–'}</span></div>
+      <div class="det-row"><span class="det-k">Boletas vendidas</span><span class="det-v green">${b.vendidas||0}</span></div>
+      <div class="det-row"><span class="det-k">Boletas pagadas</span><span class="det-v">${b.pagadas||0}</span></div>
+      <div class="det-row"><span class="det-k">Saldo pendiente</span><span class="det-v ${b.saldoPend?'orange':''}">${b.saldoPend ? fmtRD(b.saldoPend) : '✓ 0'}</span></div>
+      <div class="det-row"><span class="det-k">Neto pagado</span><span class="det-v green">${b.neto ? fmtRD(b.neto) : '–'}</span></div>
+    </div>
+    <div class="edit-section">
+      <h4>✏️ Actualizar</h4>
+      <div class="edit-field"><label>Boletas vendidas</label><input id="eb-vendidas" type="number" value="${b.vendidas||0}"></div>
+      <div class="edit-field"><label>Boletas pagadas</label><input id="eb-pagadas" type="number" value="${b.pagadas||0}"></div>
+      <div class="edit-field"><label>Estado</label>
+        <select id="eb-estado">
+          <option value="">–</option>
+          ${['pagadas','PAGADAS','pendiente','parcial'].map(o => `<option ${b.estado===o?'selected':''}>${o}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <button class="save-btn" onclick="saveBoleta()">💾 Guardar en Google Sheets</button>
+    <button class="close-btn" onclick="document.getElementById('boletaOverlay').classList.remove('open')">Cerrar</button>
+  `;
+  document.getElementById('boletaOverlay').classList.add('open');
+}
+
+async function saveBoleta() {
+  if (!currentBoleta) return;
+  const data = {
+    rowIndex: currentBoleta.rowIndex,
+    vendidas: document.getElementById('eb-vendidas').value,
+    pagadas:  document.getElementById('eb-pagadas').value,
+    estado:   document.getElementById('eb-estado').value,
+  };
+  try {
+    const res = await apiPost('updateBoleta', data);
+    if (res.success) {
+      showToast('✓ Boleta actualizada en Google Sheets', 'ok');
+      document.getElementById('boletaOverlay').classList.remove('open');
+      syncAll();
+    } else throw new Error(res.error);
+  } catch(err) {
+    showToast('Error: ' + err.message, 'err');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  COSTOS & ESCENARIOS (estáticos del Excel)
+// ═══════════════════════════════════════════════════════
+function buildCostos() {
+  let html = '';
+  COSTOS_ESTATICOS.forEach(g => {
+    html += `<div class="card" style="margin-bottom:10px">
+      <div class="card-hdr">
+        <h3>${g.grupo}</h3>
+        <div style="text-align:right">
+          <div style="font-size:13px;font-weight:700;color:var(--red)">${fmtRD(g.subtotal.rd)}</div>
+          <div style="font-size:10px;color:var(--t3)">${g.subtotal.usd ? fmtUS(g.subtotal.usd) : ''}</div>
+        </div>
+      </div>
+      ${g.items.map(item => `
+        <div class="costo-row">
+          <div class="costo-name">${item.nombre}</div>
+          <div class="costo-vals">
+            <div class="costo-rd">${fmtRD(item.rd)}</div>
+            ${item.usd ? `<div class="costo-usd">${fmtUS(item.usd)}</div>` : ''}
+          </div>
+        </div>`).join('')}
+    </div>`;
+  });
+  document.getElementById('costosList').innerHTML = html;
+}
+
+function buildEscenarios() {
+  document.getElementById('scenariosList').innerHTML = ESCENARIOS.map(e => `
+    <div class="sce">
+      <h4>${e.nombre} · ${e.pct}% ocupación</h4>
+      <div class="sce-row"><span class="sce-k">Boletas</span><span class="sce-v">${e.boletas.toLocaleString('es-DO')}</span></div>
+      <div class="sce-row"><span class="sce-k">Ticket promedio</span><span class="sce-v">${fmtRD(e.ticketProm)}</span></div>
+      <div class="sce-row"><span class="sce-k">Bar & Mesas (profit)</span><span class="sce-v green">${fmtRD(e.barMesas)}</span></div>
+      <div class="sce-row"><span class="sce-k">Patrocinios</span><span class="sce-v green">${fmtRD(e.patrocinios)}</span></div>
+      <div class="sce-row" style="border-top:2px solid var(--sep);margin-top:4px;padding-top:10px">
+        <span class="sce-k" style="font-size:15px;font-weight:700">PROFIT</span>
+        <span class="sce-v" style="font-size:18px;color:${e.profit>=0?'var(--green)':'var(--red)'}">
+          ${e.profit>=0?'':'-'}${fmtRD(Math.abs(e.profit))}
+        </span>
+      </div>
+      <div class="sce-row">
+        <span class="sce-k">Breakeven</span>
+        <span class="sce-v ${e.breakeven>0?'orange':'red'}">${e.breakeven>0 ? e.breakeven.toLocaleString('es-DO')+' boletas':'Déficit'}</span>
+      </div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+//  TABS & OVERLAYS
+// ═══════════════════════════════════════════════════════
+function showPage(name, tabEl) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  tabEl.classList.add('active');
+}
+
+function overlayClose(e) {
+  if (e.target.classList.contains('overlay')) {
+    e.target.classList.remove('open');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  FALLBACK (offline / demo mode)
+// ═══════════════════════════════════════════════════════
+function buildFallbackData() {
+  // Use last known data or show empty state
+  document.getElementById('dash-updated').textContent = 'Modo offline — configura la URL del Sheet al iniciar sesión';
+  document.getElementById('dash-zones').innerHTML = '<div style="padding:20px;text-align:center;color:var(--t3);font-size:13px">Pega la URL de tu Apps Script en el login para conectar con Google Sheets</div>';
+}
+
+// ═══════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════
+const fmtRD = v => 'RD$' + Math.round(v||0).toLocaleString('es-DO');
+const fmtUS = v => 'US$' + Math.round(v||0).toLocaleString('es-DO');
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + (type||'');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
